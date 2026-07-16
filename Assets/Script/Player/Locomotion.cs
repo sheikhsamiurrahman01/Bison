@@ -1,0 +1,123 @@
+using System.Security.Claims;
+using Unity.Android.Gradle.Manifest;
+using UnityEditor.Rendering;
+using UnityEngine;
+
+public class Locomotion : MonoBehaviour
+{
+
+    [Header("Movement")]
+    [SerializeField] private float walkSpeed = 1.5f;
+    [SerializeField] private float runSpeed = 3f;
+    [SerializeField] private float turnSpeed = 15f;
+    [SerializeField] private float speedSmoothTime = 0.1f;
+    [SerializeField]private float turnSmoothTime = 0.1f;
+
+    private float speedSmoothVelocity;
+    public float currentSpeed;
+    private float turnSmoothVelocity;
+    
+
+    [Header("Gravity")]
+    [SerializeField] private float gravity = -12f;
+    private float velocityY;
+
+    [Header("Components")]
+    [SerializeField] private Animator animator;
+    [SerializeField] private CharacterController characterController;
+
+    // Movement direction
+    private Vector3 moveDirection = Vector3.zero;
+    private Vector2 inputDir;
+
+    // State
+    public bool isAim = false;
+
+    private void Update()
+    {
+        if (Input.GetKey(KeyCode.Mouse1))
+        {
+            isAim = true;
+        }
+        else
+        {
+            isAim = false;
+        }
+        MovementCalculationUpdate();
+        Movement();
+    }
+    private void Movement()
+    {
+        if (isAim == false)
+        {
+            NormalMovement();
+        }
+        else
+        {
+            Strafing();
+        }
+    }
+    private void NormalMovement()
+    {
+
+        if (inputDir != Vector2.zero)
+        {
+            float targetRotation = Mathf.Atan2(inputDir.x, inputDir.y) * Mathf.Rad2Deg + Camera.main.transform.eulerAngles.y;
+            transform.eulerAngles = Vector3.up * Mathf.SmoothDampAngle(transform.eulerAngles.y, targetRotation, ref turnSmoothVelocity, turnSmoothTime);
+        }
+
+        Vector3 velocity = transform.forward * currentSpeed + Vector3.up * velocityY;
+        characterController.Move(velocity * Time.deltaTime);
+
+
+        float animationSpeedPercent = ((Input.GetKey(KeyCode.LeftShift)) ? currentSpeed / runSpeed : currentSpeed / walkSpeed * .5f);
+        animator.SetFloat("speedPercent", animationSpeedPercent, speedSmoothTime, Time.deltaTime);
+        animator.SetBool("IsStrifing", false);
+    }
+    private void Strafing()
+    {
+        float targetSpeed = walkSpeed * inputDir.magnitude;
+        currentSpeed = Mathf.SmoothDamp(currentSpeed, targetSpeed, ref speedSmoothVelocity, speedSmoothTime);
+
+        Vector3 moveDirection = new Vector3(inputDir.x, 0f, inputDir.y) * currentSpeed + Vector3.up * velocityY;
+        characterController.Move(moveDirection * Time.deltaTime);
+
+        animator.SetBool("IsStrifing", true);
+        Animating();
+
+    }
+    private void Animating()
+    {
+        moveDirection = new Vector3(inputDir.x, 0, inputDir.y);
+
+        if (moveDirection.magnitude > 1.0f)
+        {
+            moveDirection = moveDirection.normalized;
+        }
+
+        moveDirection = transform.InverseTransformDirection(moveDirection);
+
+
+        animator.SetFloat("speedPercent", moveDirection.x, 0.05f, Time.deltaTime);
+        animator.SetFloat("YAxis", moveDirection.z, 0.05f, Time.deltaTime);
+    }
+    private void MovementCalculationUpdate()
+    {
+
+
+        inputDir.x = Input.GetAxis("Horizontal");
+        inputDir.y = Input.GetAxis("Vertical");
+        float targetSpeed = ((Input.GetKey(KeyCode.LeftShift)) ? runSpeed : walkSpeed) * inputDir.magnitude;
+
+        currentSpeed = Mathf.SmoothDamp(currentSpeed, targetSpeed, ref speedSmoothVelocity, speedSmoothTime);
+
+        velocityY += Time.deltaTime * gravity;
+
+        if (characterController.isGrounded)
+        {
+            velocityY = 0f;
+        }
+
+    }
+
+}
