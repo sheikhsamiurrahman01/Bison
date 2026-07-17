@@ -1,22 +1,24 @@
+using System.Globalization;
 using System.Security.Claims;
 using Unity.Android.Gradle.Manifest;
 using UnityEditor.Rendering;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class Locomotion : MonoBehaviour
 {
-
+    [SerializeField] private FoxholeAimSystem foxholeAimSystem;
     [Header("Movement")]
     [SerializeField] private float walkSpeed = 1.5f;
     [SerializeField] private float runSpeed = 3f;
-    [SerializeField] private float turnSpeed = 15f;
     [SerializeField] private float speedSmoothTime = 0.1f;
-    [SerializeField]private float turnSmoothTime = 0.1f;
+    [SerializeField] private float turnSmoothTime = 0.1f;
+
 
     private float speedSmoothVelocity;
     public float currentSpeed;
     private float turnSmoothVelocity;
-    
+
 
     [Header("Gravity")]
     [SerializeField] private float gravity = -12f;
@@ -32,6 +34,7 @@ public class Locomotion : MonoBehaviour
 
     // State
     public bool isAim = false;
+
 
     private void Update()
     {
@@ -76,11 +79,12 @@ public class Locomotion : MonoBehaviour
     }
     private void Strafing()
     {
-        float targetSpeed = walkSpeed * inputDir.magnitude;
+        float targetSpeed = (walkSpeed - 1) * inputDir.magnitude;
         currentSpeed = Mathf.SmoothDamp(currentSpeed, targetSpeed, ref speedSmoothVelocity, speedSmoothTime);
 
         Vector3 moveDirection = new Vector3(inputDir.x, 0f, inputDir.y) * currentSpeed + Vector3.up * velocityY;
         characterController.Move(moveDirection * Time.deltaTime);
+        Aiming(foxholeAimSystem);
 
         animator.SetBool("IsStrifing", true);
         Animating();
@@ -107,8 +111,17 @@ public class Locomotion : MonoBehaviour
 
         inputDir.x = Input.GetAxis("Horizontal");
         inputDir.y = Input.GetAxis("Vertical");
+
+        if (inputDir.magnitude > 1f) { 
+            inputDir = inputDir.normalized;
+        }
+
         float targetSpeed = ((Input.GetKey(KeyCode.LeftShift)) ? runSpeed : walkSpeed) * inputDir.magnitude;
 
+        if (isAim)
+        {
+            targetSpeed = walkSpeed * inputDir.magnitude;
+        }
         currentSpeed = Mathf.SmoothDamp(currentSpeed, targetSpeed, ref speedSmoothVelocity, speedSmoothTime);
 
         velocityY += Time.deltaTime * gravity;
@@ -116,6 +129,40 @@ public class Locomotion : MonoBehaviour
         if (characterController.isGrounded)
         {
             velocityY = 0f;
+        }
+
+    }
+    public void Aiming(FoxholeAimSystem foxholeAimSystem)
+    {
+        if (foxholeAimSystem == null || !foxholeAimSystem.IsAimActive())
+            return;
+
+        // Get the crosshair position
+        Vector3 crosshairPos = foxholeAimSystem.GetCrosshairPosition();
+        Vector3 playerPos = transform.position;
+
+        // Calculate direction from player to crosshair (ignore Y axis)
+        Vector3 direction = new Vector3(
+            crosshairPos.x - playerPos.x,
+            0,
+            crosshairPos.z - playerPos.z
+        );
+
+        // Only rotate if we have a valid direction
+        if (direction.magnitude > 0.01f)
+        {
+            // Calculate target angle
+            float targetRotation = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+
+            // Smoothly rotate
+            float currentAngle = Mathf.SmoothDampAngle(
+                transform.eulerAngles.y,
+                targetRotation,
+                ref turnSmoothVelocity,
+                turnSmoothTime
+            );
+
+            transform.eulerAngles = Vector3.up * currentAngle;
         }
 
     }
