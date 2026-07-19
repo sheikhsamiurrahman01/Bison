@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1233149941 &-7943616376829995548
+AudioContainerElement:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Hunting Gun Tikka - No Ammo 2_{-7943616376829995548}
+  m_AudioClip: {fileID: 8300000, guid: 5f182cab894dd6645a6cc15a1c3755dc, type: 3}
+  m_Volume: 0
+  m_Enabled: 1
+--- !u!1233149941 &4152655282947496124
+AudioContainerElement:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Hunting Gun Tikka - No Ammo 3_{4152655282947496124}
+  m_AudioClip: {fileID: 8300000, guid: cd97e959c2b1c81458fb13dc1cb3f089, type: 3}
+  m_Volume: 0
+  m_Enabled: 1
+--- !u!1307931743 &6418180475301049370
+AudioRandomContainer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: AR No Ammow
+  m_Volume: 0
+  m_Pitch: 500
+  m_AutomaticTriggerTime: 0
+  m_LoopCount: 1
+  m_VolumeRandomizationRange: {x: 0, y: 0}
+  m_PitchRandomizationRange: {x: 0, y: 1110.6384}
+  m_AutomaticTriggerTimeRandomizationRange: {x: 0, y: 0}
+  m_LoopCountRandomizationRange: {x: 0, y: 0}
+  m_Elements:
+  - {fileID: 6461799765016337424}
+  - {fileID: -7943616376829995548}
+  - {fileID: 4152655282947496124}
+  - {fileID: 6507642206338513624}
+  m_AvoidRepeatingLast: 0
+  m_PlaybackMode: 0
+  m_TriggerMode: 0
+  m_AutomaticTriggerMode: 1
+  m_LoopMode: 2
+  m_VolumeRandomizationEnabled: 0
+  m_PitchRandomizationEnabled: 0
+  m_AutomaticTriggerTimeRandomizationEnabled: 0
+  m_LoopCountRandomizationEnabled: 0
+--- !u!1233149941 &6461799765016337424
+AudioContainerElement:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Hunting Gun Tikka - No Ammo 1_{6461799765016337424}
+  m_AudioClip: {fileID: 8300000, guid: 02e81465c8dc12f49bfd535839571dd2, type: 3}
+  m_Volume: 0
+  m_Enabled: 1
+--- !u!1233149941 &6507642206338513624
+AudioContainerElement:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Hunting Gun Tikka - No Ammo 4_{6507642206338513624}
+  m_AudioClip: {fileID: 8300000, guid: 38bb7d08892ef4b4e97cb2ad987df198, type: 3}
+  m_Volume: 0
+  m_Enabled: 1

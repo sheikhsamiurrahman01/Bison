@@ -19,14 +19,12 @@ public class FoxholeAimSystem : MonoBehaviour
     [SerializeField] private Color horizontalLineColor = new Color(0f, 0.8f, 1f, 0.7f);
     [SerializeField] private float crosshairSize = 20f;
     [SerializeField] private float crosshairGap = 8f;
-    [SerializeField] private float verticalLineOffset = 0.05f;
     [SerializeField] private float lineWidth = 0.05f;
     [SerializeField] private float crosshairLineWidth = 3f;
 
     [Header("Detection Settings")]
     [SerializeField] private LayerMask detectionLayerMask = ~0;
     [SerializeField] private string[] detectionTags = new string[] { "Enemy", "Target" };
-    [SerializeField] private float detectionMaxDistance = 50f;
 
     [Header("Player Reference")]
     [SerializeField] private Transform muzzlePoint;
@@ -44,14 +42,14 @@ public class FoxholeAimSystem : MonoBehaviour
 
     // State
     private Vector3 aimPoint;
-    private Vector3 cursorPoint;
+    private Vector3 groundPoint;
+    private Vector3 hitPoint;
     private float currentAimHeight;
     private bool isAimingAtVerticalSurface;
     private bool isAimActive = false;
     private bool isTargetDetected = false;
     private GameObject detectedTarget;
-    private Vector3 detectedTargetPoint;
-    private bool hasPlayerHitSomething = false;
+    private bool isHitDetected = false;
 
     public enum Stance { Standing, Crouching, Prone }
     private Stance currentStance = Stance.Standing;
@@ -64,9 +62,15 @@ public class FoxholeAimSystem : MonoBehaviour
             muzzlePoint = transform;
 
         mainCamera = Camera.main;
+        if (mainCamera == null)
+        {
+            Debug.LogError("No Main Camera found!");
+            enabled = false;
+            return;
+        }
+
         CreateVisualElements();
         CreateCrosshairUI();
-
         SetAimActive(false);
     }
 
@@ -177,6 +181,7 @@ public class FoxholeAimSystem : MonoBehaviour
 
     void Update()
     {
+        // Toggle aim with right mouse button
         if (Input.GetKey(KeyCode.Mouse1))
         {
             isAimActive = true;
@@ -191,6 +196,7 @@ public class FoxholeAimSystem : MonoBehaviour
         if (!isAimActive)
             return;
 
+        // Stance switching
         if (Input.GetKeyDown(KeyCode.C))
         {
             if (currentStance == Stance.Crouching)
@@ -206,6 +212,7 @@ public class FoxholeAimSystem : MonoBehaviour
                 currentStance = Stance.Prone;
         }
 
+        // Update stance height
         switch (currentStance)
         {
             case Stance.Standing: currentAimHeight = standingAimHeight; break;
@@ -213,75 +220,85 @@ public class FoxholeAimSystem : MonoBehaviour
             case Stance.Prone: currentAimHeight = proneAimHeight; break;
         }
 
-        CalculateAim();
-        CheckTargetDetection();
+        // Single raycast from camera through mouse position
+        PerformSingleRaycast();
         UpdateVisuals();
         UpdateCrosshairUI();
     }
 
-    void CheckTargetDetection()
+    void PerformSingleRaycast()
     {
+        // Clear previous detection states
         isTargetDetected = false;
         detectedTarget = null;
-        detectedTargetPoint = Vector3.zero;
-        hasPlayerHitSomething = false;
+        isHitDetected = false;
 
-        if (aimPoint == Vector3.zero || muzzlePoint == null)
-            return;
+        // Create ray from camera through mouse position
+        Ray ray = mainCamera.ScreenPointToRay(Input.mousePosition);
+        RaycastHit hit;
 
-        // Raycast from player towards aim point
-        Vector3 playerPos = muzzlePoint.position;
-        Vector3 directionToAim = (aimPoint - playerPos).normalized;
-        float distanceToAim = Vector3.Distance(playerPos, aimPoint);
-        float maxCheckDistance = Mathf.Min(distanceToAim + 1f, detectionMaxDistance);
-
-        RaycastHit playerHit;
-        if (Physics.Raycast(playerPos, directionToAim, out playerHit, maxCheckDistance, detectionLayerMask))
+        if (Physics.Raycast(ray, out hit, maxAimDistance, aimLayerMask))
         {
-            hasPlayerHitSomething = true;
+            isHitDetected = true;
+            hitPoint = hit.point;
 
-            // Snap aimPoint to the hit point
-            aimPoint = playerHit.point;
+            // Check if we hit a vertical surface
+            float dotWithUp = Vector3.Dot(hit.normal, Vector3.up);
+            isAimingAtVerticalSurface = Mathf.Abs(dotWithUp) < 0.1f;
 
-            foreach (string tag in detectionTags)
+            // Set ground point (where the ray hit)
+            groundPoint = hit.point;
+
+            // Calculate aim point based on surface type
+            if (isAimingAtVerticalSurface)
             {
-                if (playerHit.collider.CompareTag(tag))
-                {
-                    isTargetDetected = true;
-                    detectedTarget = playerHit.collider.gameObject;
-                    detectedTargetPoint = playerHit.point;
-
-                    Debug.DrawRay(playerPos, directionToAim * playerHit.distance, Color.green, 0.1f);
-                    return;
-                }
+                // For walls: aim at the wall surface
+                aimPoint = hit.point;
+            }
+            else
+            {
+                // For ground: aim at stance height above the hit point
+                aimPoint = hit.point + Vector3.up * currentAimHeight;
             }
 
-            Debug.DrawRay(playerPos, directionToAim * playerHit.distance, Color.yellow, 0.1f);
-            return;
-        }
-
-        // If no player hit, fallback to camera raycast
-        Ray cameraRay = mainCamera.ScreenPointToRay(Input.mousePosition);
-        RaycastHit cameraHit;
-
-        if (Physics.Raycast(cameraRay, out cameraHit, maxAimDistance, detectionLayerMask))
-        {
+            // Check for target detection (enemies, etc.)
             foreach (string tag in detectionTags)
             {
-                if (cameraHit.collider.CompareTag(tag))
+                if (hit.collider.CompareTag(tag))
                 {
                     isTargetDetected = true;
-                    detectedTarget = cameraHit.collider.gameObject;
-                    detectedTargetPoint = cameraHit.point;
-                    aimPoint = cameraHit.point;
-
-                    Debug.DrawRay(cameraRay.origin, cameraRay.direction * cameraHit.distance, Color.blue, 0.1f);
-                    return;
+                    detectedTarget = hit.collider.gameObject;
+                    break;
                 }
             }
         }
+        else
+        {
+            // No hit - calculate point at max distance
+            Vector3 farPoint = ray.GetPoint(maxAimDistance);
 
-        Debug.DrawRay(playerPos, directionToAim * maxCheckDistance, Color.red, 0.1f);
+            // Try to find ground level at this position
+            RaycastHit groundHit;
+            if (Physics.Raycast(farPoint + Vector3.up * 10f, Vector3.down, out groundHit, 20f, aimLayerMask))
+            {
+                groundPoint = groundHit.point;
+                aimPoint = groundPoint + Vector3.up * currentAimHeight;
+                isAimingAtVerticalSurface = false;
+            }
+            else
+            {
+                // Default fallback
+                groundPoint = farPoint;
+                aimPoint = farPoint + Vector3.up * currentAimHeight;
+                isAimingAtVerticalSurface = false;
+            }
+
+            isHitDetected = false;
+        }
+
+        // Draw debug ray
+        Debug.DrawRay(ray.origin, ray.direction * (isHitDetected ? hit.distance : maxAimDistance),
+                     isTargetDetected ? Color.green : Color.yellow);
     }
 
     void SetAimActive(bool active)
@@ -295,68 +312,31 @@ public class FoxholeAimSystem : MonoBehaviour
             crosshairUI.gameObject.SetActive(active);
     }
 
-    void CalculateAim()
-    {
-        Ray ray = mainCamera.ScreenPointToRay(Input.mousePosition);
-        RaycastHit hit;
-
-        if (Physics.Raycast(ray, out hit, maxAimDistance, aimLayerMask))
-        {
-            cursorPoint = hit.point;
-
-            float dotWithUp = Vector3.Dot(hit.normal, Vector3.up);
-            isAimingAtVerticalSurface = Mathf.Abs(dotWithUp) < 0.1f;
-
-            if (isAimingAtVerticalSurface)
-            {
-                aimPoint = cursorPoint;
-            }
-            else
-            {
-                aimPoint = cursorPoint + Vector3.up * currentAimHeight;
-            }
-        }
-        else
-        {
-            Vector3 mouseWorldPos = mainCamera.ScreenToWorldPoint(
-                new Vector3(Input.mousePosition.x, Input.mousePosition.y, mainCamera.farClipPlane)
-            );
-            Vector3 direction = (mouseWorldPos - mainCamera.transform.position).normalized;
-            cursorPoint = mainCamera.transform.position + direction * maxAimDistance;
-            aimPoint = cursorPoint + Vector3.up * currentAimHeight;
-            isAimingAtVerticalSurface = false;
-        }
-    }
-
     void UpdateVisuals()
     {
-        // Always update horizontal line (from player to aim point)
-        if (horizontalLine != null)
+        // Horizontal line: from player to aim point
+        if (horizontalLine != null && horizontalLine.enabled)
         {
-            horizontalLine.enabled = isAimActive;
             Vector3 playerPos = muzzlePoint.position;
-            Vector3 endPos = aimPoint;
             horizontalLine.SetPosition(0, playerPos);
-            horizontalLine.SetPosition(1, endPos);
+            horizontalLine.SetPosition(1, aimPoint);
         }
 
-        // Vertical line - only show when NOT hitting anything with player raycast
-        if (verticalLine != null)
+        // Vertical line: shows the height difference (only for ground surfaces)
+        if (verticalLine != null && verticalLine.enabled)
         {
-            // Hide vertical line if we hit something with the player raycast
-            // OR if aiming at a vertical surface (wall)
-            // OR if a target is detected
-            if (hasPlayerHitSomething || isAimingAtVerticalSurface || isTargetDetected)
+            // Only show vertical line when aiming at ground and not hitting a wall
+            if (!isAimingAtVerticalSurface && !isTargetDetected && isHitDetected)
             {
-                verticalLine.enabled = false;
+                verticalLine.enabled = true;
+                Vector3 lineStart = groundPoint;
+                Vector3 lineEnd = groundPoint + Vector3.up * currentAimHeight;
+                verticalLine.SetPosition(0, lineStart);
+                verticalLine.SetPosition(1, lineEnd);
             }
             else
             {
-                verticalLine.enabled = true;
-                float lineEndHeight = currentAimHeight - verticalLineOffset;
-                Vector3 lineEnd = cursorPoint + Vector3.up * Mathf.Max(lineEndHeight, 0.02f);
-                verticalLine.SetPosition(0, cursorPoint);
-                verticalLine.SetPosition(1, lineEnd);
+                verticalLine.enabled = false;
             }
         }
     }
@@ -366,43 +346,46 @@ public class FoxholeAimSystem : MonoBehaviour
         if (crosshairUI == null)
             return;
 
-        Vector3 crosshairWorldPos = aimPoint;
-        Vector3 screenPos = mainCamera.WorldToScreenPoint(crosshairWorldPos);
+        // Convert aim point to screen position
+        Vector3 screenPos = mainCamera.WorldToScreenPoint(aimPoint);
 
+        // Hide if behind camera
         if (screenPos.z < 0)
         {
             crosshairUI.gameObject.SetActive(false);
             return;
         }
-        else
-        {
-            crosshairUI.gameObject.SetActive(true);
-        }
 
+        // Position crosshair at aim point
         crosshairUI.anchoredPosition = new Vector2(
             screenPos.x - Screen.width / 2f,
             screenPos.y - Screen.height / 2f
         );
 
+        // Update color based on target detection
         Color targetColor = isTargetDetected ? crosshairColorRed : crosshairColor;
 
         if (crosshairLeft != null) crosshairLeft.color = targetColor;
         if (crosshairRight != null) crosshairRight.color = targetColor;
         if (crosshairTop != null) crosshairTop.color = targetColor;
         if (crosshairBottom != null) crosshairBottom.color = targetColor;
+
+        // Ensure crosshair is visible
+        crosshairUI.gameObject.SetActive(true);
     }
 
     // Public methods
     public Vector3 GetAimPoint() { return aimPoint; }
-    public Vector3 GetCursorPoint() { return cursorPoint; }
+    public Vector3 GetGroundPoint() { return groundPoint; }
+    public Vector3 GetHitPoint() { return hitPoint; }
     public bool IsAimingAtVerticalSurface() { return isAimingAtVerticalSurface; }
-    public Vector3 GetCrosshairPosition() { return aimPoint; }
     public bool IsAimActive() { return isAimActive; }
     public bool IsTargetDetected() { return isTargetDetected; }
     public GameObject GetDetectedTarget() { return detectedTarget; }
-    public Vector3 GetDetectedTargetPoint() { return detectedTargetPoint; }
-    public bool HasPlayerHitSomething() { return hasPlayerHitSomething; }
+    public bool IsHitDetected() { return isHitDetected; }
+    public Stance GetCurrentStance() { return currentStance; }
     public void SetAimActiveManually(bool active) { SetAimActive(active); }
+    public void SetStance(Stance stance) { currentStance = stance; }
 
     void OnDestroy()
     {
@@ -410,8 +393,8 @@ public class FoxholeAimSystem : MonoBehaviour
         if (visualsParent != null)
             Destroy(visualsParent.gameObject);
 
-        GameObject canvas = GameObject.Find("CrosshairCanvas");
-        if (canvas != null)
-            Destroy(canvas);
+        GameObject canvasObj = GameObject.Find("CrosshairCanvas");
+        if (canvasObj != null)
+            Destroy(canvasObj);
     }
 }

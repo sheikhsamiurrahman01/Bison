@@ -2,33 +2,57 @@ using UnityEngine;
 
 public class BulletMovement : MonoBehaviour
 {
-    private Vector3 startPosition;
-    private Vector3 endPosition;
+    public ParticleSystem impactParticle;
+    public float particleDuration = 1f;
+
+    private Vector3 startPos;
+    private Vector3 endPos;
     private float travelTime;
     private float elapsedTime;
-    private bool isMoving = false;
+    private bool isMoving;
+    private bool hasHit;
 
     public void SetTrail(Vector3 start, Vector3 end, float bulletSpeed)
     {
-        startPosition = start;
-        endPosition = end;
+        startPos = start;
+        endPos = end;
         travelTime = Vector3.Distance(start, end) / bulletSpeed;
         elapsedTime = 0f;
         isMoving = true;
-        transform.position = start;
+        hasHit = false;
     }
 
     void Update()
     {
-        if (!isMoving) return;
-
-        elapsedTime += Time.deltaTime;
-        float progress = Mathf.Clamp01(elapsedTime / travelTime);
-        transform.position = Vector3.Lerp(startPosition, endPosition, progress);
-
-        if (progress >= 1f)
+        if (isMoving)
         {
-            Destroy(gameObject);
+            elapsedTime += Time.deltaTime;
+
+            if (elapsedTime < travelTime)
+            {
+                transform.position = Vector3.Lerp(startPos, endPos, elapsedTime / travelTime);
+            }
+            else
+            {
+                transform.position = endPos;
+                isMoving = false;
+                hasHit = true;
+
+                // Play particle
+                if (impactParticle != null)
+                {
+                    Instantiate(impactParticle, transform.position, Quaternion.identity).Play();
+                }
+            }
+        }
+
+        if (hasHit)
+        {
+            particleDuration -= Time.deltaTime;
+            if (particleDuration <= 0f)
+            {
+                Destroy(gameObject);
+            }
         }
     }
 }

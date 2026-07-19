@@ -28,11 +28,11 @@ AudioRandomContainer:
   m_PrefabAsset: {fileID: 0}
   m_Name: AR
   m_Volume: 0
-  m_Pitch: 681
+  m_Pitch: 500
   m_AutomaticTriggerTime: 0
   m_LoopCount: 1
   m_VolumeRandomizationRange: {x: 0, y: 0}
-  m_PitchRandomizationRange: {x: 0, y: 0}
+  m_PitchRandomizationRange: {x: 0, y: 1110.6384}
   m_AutomaticTriggerTimeRandomizationRange: {x: 0, y: 0}
   m_LoopCountRandomizationRange: {x: 0, y: 0}
   m_Elements:

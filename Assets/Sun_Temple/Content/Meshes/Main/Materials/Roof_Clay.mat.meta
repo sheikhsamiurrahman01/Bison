@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 149a5b7f031da154fb3c918f4dcca021
+AssetOrigin:
+  serializedVersion: 1
+  productId: 115417
+  packageName: Sun Temple
+  packageVersion: 1.0
+  assetPath: Assets/Sun_Temple/Content/Meshes/Main/Materials/Roof_Clay.mat
+  uploadId: 241457
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: '{"GUIDArray":["","","",""],"withUV":[false,false,false,false]}'
+  assetBundleName: 
+  assetBundleVariant: 

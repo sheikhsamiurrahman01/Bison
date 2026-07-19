@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 
 public class Locomotion : MonoBehaviour
 {
-    [SerializeField] private FoxholeAimSystem foxholeAimSystem;
+    [SerializeField] private Foxhole foxholeAimSystem;
     [Header("Movement")]
     [SerializeField] private float walkSpeed = 1.5f;
     [SerializeField] private float runSpeed = 3f;
@@ -132,13 +132,13 @@ public class Locomotion : MonoBehaviour
         }
 
     }
-    public void Aiming(FoxholeAimSystem foxholeAimSystem)
+    public void Aiming(Foxhole foxholeAimSystem)
     {
-        if (foxholeAimSystem == null || !foxholeAimSystem.IsAimActive())
+        if (foxholeAimSystem == null)
             return;
 
         // Get the crosshair position
-        Vector3 crosshairPos = foxholeAimSystem.GetCrosshairPosition();
+        Vector3 crosshairPos = foxholeAimSystem.GetAimPosition();
         Vector3 playerPos = transform.position;
 
         // Calculate direction from player to crosshair (ignore Y axis)

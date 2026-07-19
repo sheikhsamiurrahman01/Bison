@@ -1,5 +1,7 @@
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Audio;
 using static RootMotion.FinalIK.IKSolverVR;
@@ -7,7 +9,8 @@ using static RootMotion.FinalIK.IKSolverVR;
 public class WeaponSystem : MonoBehaviour
 {
     [Header("Weapon Settings")]
-    [SerializeField] private FoxholeAimSystem foxholeAimSystem;
+    [SerializeField] private Foxhole foxholeAimSystem;
+    public LayerMask enemyLayerMask; // Layer mask for enemies
     public Vector3 target; // Public target transform
     public Transform muzzle; // Muzzle position for bullet spawn
     public GameObject bulletPrefab; // Bullet prefab with trail renderer
@@ -58,7 +61,10 @@ public class WeaponSystem : MonoBehaviour
     public AudioResource shotgunReloadSound;
     public AudioResource shotgunPumpSound;
     public AudioResource emptySound;
+    [SerializeField] private string enemyTag = "Enemy"; // Tag to look for
 
+    [Header("Debug")]
+    [SerializeField] private bool debugMode = true; // Turn on/off debug logs
     void Start()
     {
         // Initialize ammo
@@ -74,7 +80,8 @@ public class WeaponSystem : MonoBehaviour
 
     void Update()
     {
-        target = foxholeAimSystem.GetAimPoint();
+
+        target = foxholeAimSystem.GetAimPosition();
         // Weapon switching with 1 and 2 keys
         if (Input.GetKeyDown(KeyCode.Alpha1) && !isReloading)
         {
@@ -200,29 +207,51 @@ public class WeaponSystem : MonoBehaviour
         PlaySound(rifleShotSound);
 
         // Raycast to target
-        if (target != null && muzzle != null)
+        if (muzzle != null)
         {
-            Vector3 direction = (target - muzzle.position).normalized;
+            // Calculate direction from muzzle to target position
+            Vector3 shootDirection = (target - muzzle.position).normalized;
 
-            // Perform raycast
+            // Optional: Keep on XZ plane for top-down (remove if you want 3D shooting)
+            // shootDirection.y = 0;
+
+            // Perform raycast from muzzle position with layer mask
             RaycastHit hit;
-            if (Physics.Raycast(muzzle.position, direction, out hit, rifleRange))
+            if (Physics.Raycast(muzzle.position, shootDirection, out hit, rifleRange, enemyLayerMask))
             {
-                // Hit something - you can add damage logic here
-                Debug.Log($"Rifle hit: {hit.collider.name}");
+                // Draw the raycast in the Scene view
+                Debug.DrawRay(muzzle.position, shootDirection * hit.distance, Color.green, 2f);
 
-                // Spawn bullet trail
+                // Draw a sphere at the hit point
+                Debug.DrawRay(hit.point, Vector3.up * 0.5f, Color.red, 2f);
+
+                // Log the hit information
+                Debug.Log($"🎯 Raycast HIT: {hit.collider.name} at {hit.point} (Distance: {hit.distance})");
+
+                AdvancedLaserHitDetector hitDetector = hit.collider.GetComponent<AdvancedLaserHitDetector>();
+
+                if (hitDetector != null)
+                {
+                    Vector3 localHit = hit.transform.InverseTransformPoint(hit.point);
+                    hitDetector.PlayHitAnimation(localHit, rifleDamage);
+                    Debug.Log($"💥 Damage applied: {rifleDamage} to {hit.collider.name}");
+                }
+
+                // Spawn bullet trail to hit point
                 SpawnBullet(muzzle.position, hit.point);
             }
             else
             {
+                // Draw the full raycast line (no hit)
+                Vector3 endPoint = muzzle.position + shootDirection * rifleRange;
+                Debug.DrawRay(muzzle.position, shootDirection * rifleRange, Color.yellow, 2f);
+                Debug.Log($"❌ Raycast MISSED - No hit detected");
+
                 // No hit - spawn bullet in direction
-                Vector3 endPoint = muzzle.position + direction * rifleRange;
                 SpawnBullet(muzzle.position, endPoint);
             }
         }
     }
-
     void FireShotgun()
     {
         // Play sound
@@ -235,14 +264,33 @@ public class WeaponSystem : MonoBehaviour
             for (int i = 0; i < pelletCount; i++)
             {
                 // Random spread
-                Vector3 spreadDirection = direction + Random.insideUnitSphere * spreadAngle * 0.01f;
-                spreadDirection.Normalize();
+                Vector3 spreadDirection = direction + UnityEngine.Random.insideUnitSphere * spreadAngle * 0.01f; spreadDirection.Normalize();
 
                 // Raycast for each pellet
                 RaycastHit hit;
                 if (Physics.Raycast(muzzle.position, spreadDirection, out hit, shotgunRange))
                 {
-                    Debug.Log($"Shotgun pellet hit: {hit.collider.name}");
+                    if (debugMode)
+                    {
+                        Debug.Log($"Shotgun pellet {i} hit: {hit.collider.name}");
+                    }
+
+                    // Check if it's an enemy
+                    if (hit.collider.CompareTag(enemyTag))
+                    {
+                        AdvancedLaserHitDetector hitDetector = hit.collider.GetComponent<AdvancedLaserHitDetector>();
+                        Vector3 localHit = hit.transform.InverseTransformPoint(hit.point);
+
+                        if (hitDetector != null)
+                        {
+                            hitDetector.PlayHitAnimation(localHit, shotgunDamage);
+                            if (debugMode)
+                            {
+                                Debug.Log($"💥 Shotgun damage applied: {shotgunDamage}");
+                            }
+                        }
+                    }
+
                     SpawnBullet(muzzle.position, hit.point);
                 }
                 else
@@ -281,7 +329,11 @@ public class WeaponSystem : MonoBehaviour
     void SelectWeapon(int weaponNumber)
     {
         currentWeapon = weaponNumber;
-        Debug.Log($"Switched to weapon: {weaponNumber}");
+
+        if (debugMode)
+        {
+            Debug.Log($"Switched to weapon: {weaponNumber}");
+        }
 
         // Update UI or weapon visibility here
         // You can disable/enable weapon models
@@ -307,7 +359,11 @@ public class WeaponSystem : MonoBehaviour
                     currentFireMode = FireMode.Auto;
                     break;
             }
-            Debug.Log($"Fire mode: {currentFireMode}");
+
+            if (debugMode)
+            {
+                Debug.Log($"Fire mode: {currentFireMode}");
+            }
         }
     }
 
@@ -325,7 +381,11 @@ public class WeaponSystem : MonoBehaviour
             AudioResource reloadSound = currentWeapon == 1 ? rifleReloadSound : shotgunReloadSound;
 
             PlaySound(reloadSound);
-            Debug.Log($"Reloading weapon {currentWeapon}...");
+
+            if (debugMode)
+            {
+                Debug.Log($"Reloading weapon {currentWeapon}...");
+            }
 
             Invoke("CompleteReload", reloadTime);
         }
@@ -336,7 +396,11 @@ public class WeaponSystem : MonoBehaviour
         int maxAmmo = GetMaxAmmo();
         SetCurrentAmmo(maxAmmo);
         isReloading = false;
-        Debug.Log($"Reload complete! Ammo: {GetCurrentAmmo()}/{maxAmmo}");
+
+        if (debugMode)
+        {
+            Debug.Log($"Reload complete! Ammo: {GetCurrentAmmo()}/{maxAmmo}");
+        }
     }
 
     void PlayShotgunPump()
@@ -390,7 +454,11 @@ public class WeaponSystem : MonoBehaviour
         {
             PlaySound(emptySound);
         }
-        Debug.Log("Empty magazine!");
+
+        if (debugMode)
+        {
+            Debug.Log("Empty magazine!");
+        }
     }
 
     // Helper methods for current weapon
@@ -422,4 +490,3 @@ public class WeaponSystem : MonoBehaviour
         return currentFireMode.ToString();
     }
 }
-
